@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-1623
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.woodencontainerplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-1623")
+  (:iri-base "https://itonami.cloud/ns/wooden-container-plant-operations#")
+
+  (class :wooden-container-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:wooden-container-plant-operations/DomainGovernedArtifact])
+    (:primary-key :wooden-container-plant-operations/batchId)
+    (:required [:wooden-container-plant-operations/batchId :wooden-container-plant-operations/containerType :wooden-container-plant-operations/dimensionalSpec :wooden-container-plant-operations/unitCount :wooden-container-plant-operations/outputQuality :wooden-container-plant-operations/loggedAt :wooden-container-plant-operations/shipmentId :wooden-container-plant-operations/entryId])
+    (:invariant "A ProductionBatch must have a valid containerType and unitCount > 0 before it can be linked to a ShipmentOrder.")
+    (:meaning "governed-entity"))
+
+  (class :wooden-container-plant-operations/MaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:wooden-container-plant-operations/DomainGovernedArtifact])
+    (:primary-key :wooden-container-plant-operations/scheduleId)
+    (:required [:wooden-container-plant-operations/scheduleId :wooden-container-plant-operations/equipmentId :wooden-container-plant-operations/maintenanceType :wooden-container-plant-operations/scheduledDate :wooden-container-plant-operations/completed :wooden-container-plant-operations/technicianNotes])
+    (:invariant "A MaintenanceSchedule must reference an operational EquipmentRegistry entry and cannot be created for decommissioned equipment.")
+    (:meaning "governed-entity"))
+
+  (class :wooden-container-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:wooden-container-plant-operations/DomainGovernedArtifact])
+    (:primary-key :wooden-container-plant-operations/concernId)
+    (:required [:wooden-container-plant-operations/concernId :wooden-container-plant-operations/severity :wooden-container-plant-operations/ispm15Compliant :wooden-container-plant-operations/description :wooden-container-plant-operations/flaggedAt :wooden-container-plant-operations/resolved :wooden-container-plant-operations/batchId])
+    (:invariant "A SafetyConcern with ispm15Compliant=false must block shipment dispatch until resolved.")
+    (:meaning "governed-entity"))
+
+  (class :wooden-container-plant-operations/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:wooden-container-plant-operations/DomainGovernedArtifact])
+    (:primary-key :wooden-container-plant-operations/shipmentId)
+    (:required [:wooden-container-plant-operations/shipmentId :wooden-container-plant-operations/destination :wooden-container-plant-operations/carrier :wooden-container-plant-operations/totalUnits :wooden-container-plant-operations/dispatchedAt :wooden-container-plant-operations/delivered :wooden-container-plant-operations/batchId])
+    (:invariant "A ShipmentOrder cannot be dispatched unless all linked ProductionBatches have passed outputQuality review.")
+    (:meaning "governed-entity"))
+
+  (class :wooden-container-plant-operations/EquipmentRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:wooden-container-plant-operations/DomainGovernedArtifact])
+    (:primary-key :wooden-container-plant-operations/equipmentId)
+    (:required [:wooden-container-plant-operations/equipmentId :wooden-container-plant-operations/equipmentName :wooden-container-plant-operations/lineType :wooden-container-plant-operations/installDate :wooden-container-plant-operations/operational :wooden-container-plant-operations/lastInspection])
+    (:invariant "An AuditLedgerEntry with immutable=true must never be modified or deleted after recording.")
+    (:meaning "append-only-ledger"))
+
+  (class :wooden-container-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:wooden-container-plant-operations/DomainGovernedArtifact])
+    (:primary-key :wooden-container-plant-operations/entryId)
+    (:required [:wooden-container-plant-operations/entryId :wooden-container-plant-operations/actionType :wooden-container-plant-operations/proposedBy :wooden-container-plant-operations/governorDecision :wooden-container-plant-operations/recordedAt :wooden-container-plant-operations/immutable])
+    (:invariant "An EquipmentRegistry entry must have a valid lineType and installDate before any MaintenanceSchedule can be created against it.")
+    (:meaning "governed-entity"))
+
+  (relation :wooden-container-plant-operations/batchContainsUnits
+    (:from :wooden-container-plant-operations/ProductionBatch)
+    (:to :wooden-container-plant-operations/ShipmentOrder)
+    (:foreign-key :wooden-container-plant-operations/batchId))
+
+  (relation :wooden-container-plant-operations/equipmentRequiresMaintenance
+    (:from :wooden-container-plant-operations/EquipmentRegistry)
+    (:to :wooden-container-plant-operations/MaintenanceSchedule)
+    (:foreign-key :wooden-container-plant-operations/equipmentId))
+
+  (relation :wooden-container-plant-operations/batchTriggersSafetyReview
+    (:from :wooden-container-plant-operations/ProductionBatch)
+    (:to :wooden-container-plant-operations/SafetyConcern)
+    (:foreign-key :wooden-container-plant-operations/batchId))
+
+  (relation :wooden-container-plant-operations/shipmentIncludesBatch
+    (:from :wooden-container-plant-operations/ShipmentOrder)
+    (:to :wooden-container-plant-operations/ProductionBatch)
+    (:foreign-key :wooden-container-plant-operations/shipmentId))
+
+  (relation :wooden-container-plant-operations/auditRecordsAction
+    (:from :wooden-container-plant-operations/AuditLedgerEntry)
+    (:to :wooden-container-plant-operations/ProductionBatch)
+    (:foreign-key :wooden-container-plant-operations/entryId))
+
+  (action :wooden-container-plant-operations/log-production-batch
+    (:target :wooden-container-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Log dimensional-spec and output-quality data for a crate, pallet, or barrel/cask production batch."))
+
+  (action :wooden-container-plant-operations/schedule-maintenance
+    (:target :wooden-container-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose a maintenance schedule for cutting or assembly-line equipment in the wooden-container shop."))
+
+  (action :wooden-container-plant-operations/flag-safety-concern
+    (:target :wooden-container-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flag a safety concern including ISPM-15 heat-treatment compliance issues for wooden containers."))
+
+  (action :wooden-container-plant-operations/coordinate-shipment
+    (:target :wooden-container-plant-operations/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose outbound shipment coordination for wooden containers leaving the plant."))
+
+  (action :wooden-container-plant-operations/register-equipment
+    (:target :wooden-container-plant-operations/EquipmentRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Register a new cutting or assembly-line equipment entry in the plant equipment registry."))
+
+  (action :wooden-container-plant-operations/record-audit-entry
+    (:target :wooden-container-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable audit record capturing a governance decision or operational proposal."))
+
+)
